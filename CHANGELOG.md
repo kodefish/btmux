@@ -55,6 +55,14 @@ actions, saved state, and API types can change in any release.
   so `oodi` in a member's pane can't do what only admins can, and stops
   working once the member is disabled
   ([#392](https://github.com/oodi-dev/oodi/pull/392)).
+- An epic's page works from the keyboard: `1`–`4` and Tab go to its tasks,
+  docs, history, and compaction, `Esc` goes back to the list, and in its
+  tasks `j`/`k` select, `Enter` opens, and `n` creates a task in the epic.
+  The epic's keys (`s`, `c`, `x`, `d`, `p`, `g`) work there too, and `g`
+  goes to the planner's workspace window when its agent has no pane, `h`
+  shows its chat, and `=` fits its terminal. A
+  compaction now has its own section beside History
+  ([#385](https://github.com/oodi-dev/oodi/pull/385)).
 
 ### Changed
 
