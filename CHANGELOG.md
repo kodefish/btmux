@@ -41,6 +41,11 @@ actions, saved state, and API types can change in any release.
   automation, pairing links are off, and only admins can upgrade or shut
   down the server. See the trust model in Access tokens → Team mode first
   ([#379](https://github.com/oodi-dev/oodi/pull/379)).
+- The Agents view's Usage page can show one model, picked in its By model
+  table, and works from the keyboard: `m` and `a` step through models and
+  agents, `[` and `]` shorten or lengthen the time range, `t` changes the
+  token type, and Tab reaches every control
+  ([#386](https://github.com/oodi-dev/oodi/pull/386)).
 
 ### Changed
 
