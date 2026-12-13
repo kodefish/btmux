@@ -10,6 +10,9 @@ actions, saved state, and API types can change in any release.
 
 ### Added
 
+- Pick OpenCode in **New chat** or run `oodi chat opencode`. Switch models
+  and effort levels, resume a session, or continue in the terminal
+  ([#415](https://github.com/oodi-dev/oodi/pull/415)).
 - Track GitHub Copilot CLI in panes and install its hooks and skill with
   `oodi skill setup --agent copilot`
   ([#412](https://github.com/oodi-dev/oodi/pull/412)).

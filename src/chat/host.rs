@@ -179,6 +179,7 @@ impl Host {
         let cwd = std::env::current_dir()
             .map(|dir| dir.to_string_lossy().into_owned())
             .unwrap_or_else(|_| ".".into());
+        let permissions = args.permissions.unwrap_or(settings.permissions);
         let driver = drivers::driver(
             agent,
             Options {
@@ -186,14 +187,21 @@ impl Host {
                 effort: args.effort.clone(),
                 resume: args.resume.clone(),
                 cwd,
-                permissions: args.permissions.unwrap_or(settings.permissions),
+                permissions,
                 extra_args: settings.extra_args,
                 prompt_suggestions: settings.prompt_suggestions,
                 add_dirs: args.add_dirs.clone(),
             },
         );
         let argv: Vec<OsString> = driver.args().into_iter().map(OsString::from).collect();
-        let mut child = crate::agent_launch::piped(agent, &argv)?
+        let mut command = crate::agent_launch::piped(agent, &argv)?;
+        if agent == AgentCli::Opencode {
+            command.env("OODI_CHAT_HOST", "1");
+            if matches!(permissions, Permissions::Ask | Permissions::AcceptEdits) {
+                super::opencode::configure(&mut command, permissions).await?;
+            }
+        }
+        let mut child = command
             .spawn()
             .map_err(|e| format!("cannot run {}: {e}", agent.program()))?;
         #[cfg(windows)]
