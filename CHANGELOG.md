@@ -8,6 +8,12 @@ actions, saved state, and API types can change in any release.
 
 ## [Unreleased]
 
+### Added
+
+- Choose an epic planner's agent, model, and effort in the New epic dialog,
+  CLI, REST API, or MCP. The epic remembers them for restarts
+  ([#409](https://github.com/oodi-dev/oodi/pull/409)).
+
 ### Changed
 
 - Removed Gemini CLI support, including `generate-gemini-cli-hooks` and
