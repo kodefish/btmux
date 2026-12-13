@@ -10,6 +10,7 @@
 
 pub mod api;
 pub mod homes;
+pub mod removal;
 mod run_as;
 pub mod users;
 
@@ -81,6 +82,15 @@ tokio::task_local! {
 pub async fn acting<F: std::future::Future>(owner: Option<Uuid>, work: F) -> F::Output {
     // Boxed: wrapped around whole sockets, which would overflow the stack.
     ACTOR.scope(owner, Box::pin(work)).await
+}
+
+/// Refuses work for a member removed meanwhile, as removal hands over only
+/// what's already there. Call under the manager's lock, as removal holds it.
+pub fn check_owner(owner: Option<Uuid>) -> Result<(), String> {
+    match get() {
+        Some(team) => team.check_owner(owner),
+        None => Ok(()),
+    }
 }
 
 /// The member the current request or command acts as, if any; none for the
@@ -156,7 +166,7 @@ pub struct Team {
 
 /// A member's id and display name: what every tab gets, to name pane owners.
 #[derive(Serialize, Clone, Debug, PartialEq)]
-#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, derive(ts_rs::TS, utoipa::ToSchema))]
 pub struct MemberName {
     pub id: Uuid,
     pub name: String,
@@ -386,10 +396,7 @@ impl Team {
         let value = change(&mut next)?;
         next.drop_orphaned_invites();
         if store.has_admin() && !next.has_admin() {
-            return Err(Refusal(
-                StatusCode::CONFLICT,
-                "At least one enabled admin with a passkey must remain.".into(),
-            ));
+            return Err(last_admin());
         }
         self.save(&next)
             .map_err(|error| Refusal(StatusCode::INTERNAL_SERVER_ERROR, error))?;
@@ -436,6 +443,16 @@ impl Team {
             return Err(Refusal(StatusCode::INTERNAL_SERVER_ERROR, error));
         }
         Ok(self.keys.sign(id, now))
+    }
+
+    /// `check_owner` for this team.
+    pub fn check_owner(&self, owner: Option<Uuid>) -> Result<(), String> {
+        match owner {
+            Some(id) if self.store.lock().unwrap().member(id).is_none() => {
+                Err("Its owner was removed from the team".into())
+            }
+            _ => Ok(()),
+        }
     }
 
     /// A member's home, and what its Git identity is made from.
@@ -1181,6 +1198,11 @@ impl Team {
             .disabled = disabled;
     }
 
+    pub(crate) fn set_test_handle(&self, id: Uuid, handle: &str) {
+        let mut store = self.store.lock().unwrap();
+        store.member_mut(id).unwrap().handle = handle.to_owned();
+    }
+
     pub(crate) fn test_pane_token(&self, pane: Uuid) -> String {
         self.keys.pane_token(pane)
     }
@@ -1214,6 +1236,13 @@ impl Team {
             .unwrap();
         (id, cookie)
     }
+}
+
+fn last_admin() -> Refusal {
+    Refusal(
+        StatusCode::CONFLICT,
+        "At least one enabled admin with a passkey must remain.".into(),
+    )
 }
 
 /// A member's name and email, trimmed and checked.
