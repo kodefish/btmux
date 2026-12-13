@@ -26,7 +26,7 @@ installs what it lacks:
   yaml-language-server, the JSON, CSS, and HTML servers from
   vscode-langservers-extracted, lua-language-server, taplo, just-lsp,
   rumdl, and harper-ls;
-- the agents: Claude Code, Codex, Antigravity CLI (`agy`), Grok Build, and GitHub Copilot CLI.
+- the agents: Claude Code, Codex, Antigravity CLI (`agy`), Grok Build, OpenCode, and GitHub Copilot CLI.
 
 Later panes reuse the VM and start it if needed.
 
@@ -36,7 +36,7 @@ When Multipass can't launch it (Multipass before 1.16 on macOS) or the
 download or boot fails, the pane says so and oodi uses Ubuntu's stock 26.04 image
 instead, installing everything, which takes a few minutes longer. Claude
 Code, Antigravity CLI, and Grok Build use their official installers.
-Codex and GitHub Copilot CLI use npm. Both images install these agents
+Codex, OpenCode, and GitHub Copilot CLI use npm. Both images install these agents
 when the VM is created.
 
 The mounted directory appears at the **same path** in the instance, so the
@@ -55,7 +55,9 @@ reaches the server on the Multipass network with a token that can only report
 for sandboxed panes: it can't type into panes, read their output, or create
 sessions.
 
-Log in to each agent once in the VM. Sandboxed sessions share
+If you install an agent later, run [`oodi skill setup`](../agents/index.md#setup)
+inside the VM to install its hooks and skill. Automatic setup runs once per
+oodi version. Log in to each agent once in the VM. Sandboxed sessions share
 that login.
 
 The status bar's box button shows the instance's state, CPUs, memory, and
