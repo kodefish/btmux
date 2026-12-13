@@ -1771,6 +1771,29 @@ pub struct TeamConfig {
     /// origin, or `http://localhost` (tests).
     #[serde(deserialize_with = "team_url")]
     pub url: Option<String>,
+    /// Where members' homes are made, one directory per member's handle;
+    /// `~/members` if unset. Absolute, or from `~/`.
+    #[serde(deserialize_with = "absolute_path")]
+    pub homes: Option<String>,
+    /// What a new home starts as a copy of; `/etc/skel` if unset. Absolute,
+    /// or from `~/`.
+    #[serde(deserialize_with = "absolute_path")]
+    pub skeleton: Option<String>,
+}
+
+/// A path that is absolute once `~/` is expanded: a relative one would mean
+/// something else in each directory it's used from.
+fn absolute_path<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error> {
+    let path = String::deserialize(deserializer)?;
+    if expand_home(&path).is_absolute() {
+        Ok(Some(path))
+    } else {
+        Err(serde::de::Error::custom(format!(
+            "{path:?} must be an absolute path, or start with ~/"
+        )))
+    }
 }
 
 fn team_url<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
@@ -3177,8 +3200,12 @@ pub fn generate_config_toml() -> String {
 # address, which passkeys are bound to; changing it means every member enrolls
 # again. Read when oodi starts. Members share one Unix account, so they can
 # read each other's files and processes.
+# Each member gets a home of their own, made from the skeleton when they
+# first sign in; their panes start with it as HOME.
 # [team]
 # url = "https://oodi.example.com"   # https://, or http://localhost for testing
+# homes = "~/members"   # one directory per member
+# skeleton = "/etc/skel"   # what new homes start as a copy of
 
 # Wallpaper shader layers, bottom first (at most {MAX_WALLPAPER_SHADER_LAYERS}). A generator draws
 # new content; an effect processes every layer beneath it. Use Settings >
@@ -4534,6 +4561,17 @@ palette:
             assert!(parse(bad).is_err(), "{bad}");
         }
         assert_eq!(FileConfig::default().team.url, None);
+        let homes = |value: &str| {
+            toml::from_str::<FileConfig>(&format!("[team]\nhomes = \"{value}\"\n"))
+                .map(|file| file.team.homes)
+        };
+        assert_eq!(
+            homes("/srv/members").unwrap().as_deref(),
+            Some("/srv/members")
+        );
+        assert!(homes("~/members").is_ok());
+        assert!(homes("members").is_err());
+        assert!(toml::from_str::<FileConfig>("[team]\nskeleton = \"skel\"\n").is_err());
         let example = generate_config_toml();
         let table = example
             .lines()
