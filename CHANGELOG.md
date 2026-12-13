@@ -8,6 +8,14 @@ actions, saved state, and API types can change in any release.
 
 ## [Unreleased]
 
+### Changed
+
+- Removed Gemini CLI support, including `generate-gemini-cli-hooks` and
+  `--agent gemini`. To prevent unwanted pane alerts, delete hooks whose
+  commands end in `# oodi-notify` from `~/.gemini/settings.json`.
+  Keep Antigravity CLI's hooks in `~/.gemini/config/hooks.json`
+  ([#406](https://github.com/oodi-dev/oodi/pull/406)).
+
 ## [0.0.250] - 2026-12-13
 
 ### Added
