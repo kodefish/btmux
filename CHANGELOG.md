@@ -10,6 +10,10 @@ actions, saved state, and API types can change in any release.
 
 ### Added
 
+- **Agents → Usage** now tracks Antigravity CLI requests, tokens, tool calls,
+  and reported costs automatically for chats, tasks, and workspaces. Run
+  `oodi agy` to track usage in a terminal pane
+  ([#410](https://github.com/oodi-dev/oodi/pull/410)).
 - Choose an epic planner's agent, model, and effort in the New epic dialog,
   CLI, REST API, or MCP. The epic remembers them for restarts
   ([#409](https://github.com/oodi-dev/oodi/pull/409)).
