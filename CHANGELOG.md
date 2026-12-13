@@ -28,6 +28,9 @@ actions, saved state, and API types can change in any release.
 
 ### Fixed
 
+- The collapsed side nav shows matching compact counts on **Agents** and
+  **Needs you**. A thin ring separates each count from its icon
+  ([#414](https://github.com/oodi-dev/oodi/pull/414)).
 - The toasts' **Dismiss all** button has an opaque background, so content
   beneath it no longer shows through its label.
 - Team members now sign in to Antigravity CLI separately, even on systems
