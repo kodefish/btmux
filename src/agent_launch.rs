@@ -213,7 +213,28 @@ fn command(
                     command.env_remove(format!("OTEL_EXPORTER_OTLP_{signal}_ENDPOINT"));
                 }
             }
-            AgentCli::Copilot => {}
+            AgentCli::Copilot => {
+                command
+                    .env("COPILOT_OTEL_ENABLED", "true")
+                    .env("COPILOT_OTEL_EXPORTER_TYPE", "otlp-http")
+                    .env_remove("COPILOT_OTEL_FILE_EXPORTER_PATH")
+                    // Copilot lets resource attributes override OTEL_SERVICE_NAME.
+                    .env_remove("OTEL_RESOURCE_ATTRIBUTES")
+                    .env("OTEL_SERVICE_NAME", "github-copilot")
+                    .env("OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT", "NO_CONTENT")
+                    .env("OTEL_EXPORTER_OTLP_ENDPOINT", &telemetry.endpoint)
+                    .env("OTEL_EXPORTER_OTLP_PROTOCOL", "http/json")
+                    .env(
+                        "OTEL_EXPORTER_OTLP_HEADERS",
+                        format!("Authorization={}", telemetry.authorization),
+                    );
+                // Never forward the pane credential to an inherited destination.
+                for signal in ["TRACES", "METRICS", "LOGS"] {
+                    for key in ["ENDPOINT", "PROTOCOL", "HEADERS"] {
+                        command.env_remove(format!("OTEL_EXPORTER_OTLP_{signal}_{key}"));
+                    }
+                }
+            }
         }
     }
     command.args(args);
@@ -246,7 +267,24 @@ pub fn exec(agent: AgentCli, args: &[OsString]) -> i32 {
     execute(agent, command(agent, args, |name| std::env::var_os(name)))
 }
 
-/// Apply OpenCode defaults inside the pane, in the member's environment.
+fn terminal_command(
+    agent: AgentCli,
+    args: &[OsString],
+    permissions: crate::tasks::Permissions,
+    env: impl Fn(&str) -> Option<OsString>,
+) -> Result<Command, String> {
+    let mut child = command(agent, args, env)?;
+    if agent == AgentCli::Copilot {
+        // Assisted approval prevents interactive startup.
+        child.env_remove("COPILOT_ASSISTED_APPROVAL");
+        if permissions != crate::tasks::Permissions::Bypass {
+            child.env_remove("COPILOT_ALLOW_ALL");
+        }
+    }
+    Ok(child)
+}
+
+/// Apply task and workspace permissions in the pane's environment.
 pub async fn terminal(
     agent: AgentCli,
     args: &[OsString],
@@ -254,14 +292,14 @@ pub async fn terminal(
     add_dirs: &[String],
 ) -> i32 {
     use crate::tasks::Permissions;
+    let command = terminal_command(agent, args, permissions, |key| std::env::var_os(key));
     if agent != AgentCli::Opencode
         || !matches!(permissions, Permissions::Ask | Permissions::AcceptEdits)
     {
-        return exec(agent, args);
+        return execute(agent, command);
     }
     let prepared = async {
-        let mut child =
-            tokio::process::Command::from(command(agent, args, |key| std::env::var_os(key))?);
+        let mut child = tokio::process::Command::from(command?);
         crate::chat::opencode::configure(&mut child, permissions, add_dirs).await?;
         Ok(child.into_std())
     }
@@ -308,7 +346,7 @@ mod tests {
 
     #[test]
     fn forwards_agent_flags_and_positionals() {
-        for agent in ["claude", "codex", "agy", "grok", "opencode"] {
+        for agent in ["claude", "codex", "agy", "grok", "opencode", "copilot"] {
             for args in [
                 vec!["--help"],
                 vec!["-h"],
@@ -333,6 +371,7 @@ mod tests {
                     | crate::config::SubCommand::Codex { args }
                     | crate::config::SubCommand::Agy { args }
                     | crate::config::SubCommand::Grok { args }
+                    | crate::config::SubCommand::Copilot { args }
                     | crate::config::SubCommand::Opencode { args } => args,
                     _ => panic!("wrong command"),
                 };
@@ -502,6 +541,51 @@ mod tests {
         assert!(inline.contains(r#""batch_tool":true"#));
         assert!(inline.contains(r#""*":"ask","ls":"deny""#));
         assert_eq!(command.get_args().collect::<Vec<_>>(), ["--auto"]);
+    }
+
+    #[test]
+    fn copilot_terminal_permissions_override_inherited_flags() {
+        use crate::tasks::Permissions;
+        let removed =
+            |command: &Command, key: &str| command.get_envs().any(|(k, v)| k == key && v.is_none());
+        for mode in [
+            Permissions::Ask,
+            Permissions::AcceptEdits,
+            Permissions::Auto,
+            Permissions::Bypass,
+        ] {
+            let child = terminal_command(AgentCli::Copilot, &[], mode, env).unwrap();
+            assert!(removed(&child, "COPILOT_ASSISTED_APPROVAL"));
+            assert_eq!(
+                removed(&child, "COPILOT_ALLOW_ALL"),
+                mode != Permissions::Bypass
+            );
+        }
+        let wrapper = command(AgentCli::Copilot, &[], env).unwrap();
+        assert!(!removed(&wrapper, "COPILOT_ALLOW_ALL"));
+        assert!(!removed(&wrapper, "COPILOT_ASSISTED_APPROVAL"));
+    }
+
+    #[test]
+    fn copilot_uses_the_pane_endpoint_and_literal_bearer_space() {
+        let command = command(AgentCli::Copilot, &[], env).unwrap();
+        assert!(command
+            .get_envs()
+            .any(|(key, value)| key == "OTEL_RESOURCE_ATTRIBUTES" && value.is_none()));
+        let settings = settings(&command);
+        assert_eq!(settings["OTEL_SERVICE_NAME"], "github-copilot");
+        assert_eq!(
+            settings["OTEL_EXPORTER_OTLP_ENDPOINT"],
+            "http://127.0.0.1:8044/api/panes/test/telemetry"
+        );
+        assert_eq!(
+            settings["OTEL_EXPORTER_OTLP_HEADERS"],
+            "Authorization=Bearer test-token"
+        );
+        assert_eq!(
+            settings["OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT"],
+            "NO_CONTENT"
+        );
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! The models each agent CLI offers, for the new task form's menus. As with
 //! plan limits, each read starts the CLI without a prompt: Claude Code's
 //! `initialize` control request, Codex's `model/list`, `agy models`, `grok models`,
-//! and `opencode models`.
+//! `opencode models`, and Copilot SDK `models.list`.
 
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
@@ -19,8 +19,8 @@ use tokio::sync::Mutex;
 use uuid::Uuid;
 
 use crate::agent_limits::{
-    exchange, find_in, programs_paths, run_to_end, AskShell, AGY_PROGRAM, CLAUDE_ARGS, CODEX_ARGS,
-    READ_TIMEOUT,
+    exchange, find_in, programs_paths, run_to_end, AskShell, Requests, AGY_PROGRAM, CLAUDE_ARGS,
+    CODEX_ARGS, READ_TIMEOUT,
 };
 use crate::agents::AgentCli;
 use crate::team::RunAs;
@@ -106,7 +106,9 @@ async fn models(State(state): State<AppState>, Path(cli): Path<AgentCli>) -> Jso
         AgentCli::Claude => read_claude(program, path, &run_as).await,
         AgentCli::Codex => read_codex(program, path, &run_as).await,
         AgentCli::Agy => read_agy(path, &run_as).await,
-        AgentCli::Copilot => Ok(AgentModels::default()),
+        AgentCli::Copilot => crate::agent_limits::copilot_request(path, &run_as, "models.list")
+            .await
+            .and_then(|result| parse_copilot(&result.ok_or("Sign in to Copilot to list models")?)),
         AgentCli::Grok | AgentCli::Opencode => read_models(cli, program, path, &run_as).await,
     };
     let models = read.unwrap_or_else(|error| {
@@ -133,11 +135,11 @@ async fn read_claude(
         path,
         run_as,
         CLAUDE_ARGS,
-        &[json!({
+        Requests::JsonLines(&[json!({
             "type": "control_request",
             "request_id": "models",
             "request": { "subtype": "initialize" },
-        })],
+        })]),
         READ_TIMEOUT,
         |mut message| {
             (message["type"] == "control_response" && message["response"]["request_id"] == "models")
@@ -199,7 +201,7 @@ async fn read_codex(
         path,
         run_as,
         CODEX_ARGS,
-        &[
+        Requests::JsonLines(&[
             json!({
                 "id": 1,
                 "method": "initialize",
@@ -207,7 +209,7 @@ async fn read_codex(
             }),
             json!({ "method": "initialized" }),
             json!({ "id": 2, "method": "model/list", "params": {} }),
-        ],
+        ]),
         READ_TIMEOUT,
         |message| (message["id"] == 2).then_some(message),
     )
@@ -290,6 +292,31 @@ fn parse_agy(output: &str) -> Vec<AgentModel> {
             })
         })
         .collect()
+}
+
+fn parse_copilot(result: &Value) -> Result<AgentModels, String> {
+    let entries = result["models"]
+        .as_array()
+        .ok_or("Copilot listed no models")?;
+    let models = entries
+        .iter()
+        .filter(|entry| entry["policy"]["state"] != "disabled")
+        .filter_map(|entry| {
+            let id = entry["id"].as_str()?;
+            Some(AgentModel {
+                id: id.into(),
+                label: entry["name"].as_str().unwrap_or(id).into(),
+                description: entry["warningText"]["dataRetention"]
+                    .as_str()
+                    .map(str::to_owned),
+                efforts: Some(strings(&entry["supportedReasoningEfforts"])),
+            })
+        })
+        .collect();
+    Ok(AgentModels {
+        models,
+        ..Default::default()
+    })
 }
 
 async fn read_models(
@@ -445,6 +472,20 @@ mod tests {
         assert_eq!(list.models.len(), 2);
         assert_eq!(list.models[0].id, "opencode/big-pickle");
         assert_eq!(list.models[1].label, "router/vendor/model");
+    }
+
+    #[test]
+    fn copilot_lists_enabled_models_and_their_efforts() {
+        let list = parse_copilot(&json!({"models":[
+            {"id":"a","name":"A","supportedReasoningEfforts":["low","high"]},
+            {"id":"b"},
+            {"id":"c","policy":{"state":"disabled"}}
+        ]}))
+        .unwrap();
+        assert_eq!(list.models.len(), 2);
+        assert_eq!(list.models[0].label, "A");
+        assert_eq!(list.models[0].efforts.as_ref().unwrap(), &["low", "high"]);
+        assert_eq!(list.models[1].efforts, Some(vec![]));
     }
 
     #[test]

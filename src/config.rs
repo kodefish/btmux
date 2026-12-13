@@ -603,6 +603,12 @@ pub enum SubCommand {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
         args: Vec<std::ffi::OsString>,
     },
+    /// Run GitHub Copilot CLI with telemetry collection in this pane. All arguments go to Copilot.
+    #[command(disable_help_flag = true)]
+    Copilot {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
+        args: Vec<std::ffi::OsString>,
+    },
     /// Run Claude Code, Codex, Antigravity CLI, Grok Build, OpenCode, or GitHub Copilot CLI headless as a
     /// chat, shown in the browser over this pane (or, with --split or --window, a new one).
     /// Its transcript shows in the pane too, where a number answers a request.
@@ -1333,7 +1339,8 @@ pub struct ChatConfig {
     /// Arguments for OpenCode chats, tasks and workspaces.
     #[serde(deserialize_with = "opencode_args")]
     pub opencode_args: Vec<String>,
-    /// Arguments a chat's `copilot --acp --stdio` gets.
+    /// Extra arguments for Copilot chats, tasks and workspaces.
+    #[serde(deserialize_with = "copilot_args")]
     pub copilot_args: Vec<String>,
     /// Show the agent's guess at your next prompt in the composer, where
     /// the agent makes one (Claude Code). Off, the agent isn't asked.
@@ -1426,6 +1433,16 @@ fn opencode_args<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Vec<String>,
     if let Some(flag) = crate::tasks::api::approval_flag(AgentCli::Opencode, &args) {
         return Err(serde::de::Error::custom(format!(
             "{flag:?} conflicts with permissions; remove it from opencode-args"
+        )));
+    }
+    Ok(args)
+}
+
+fn copilot_args<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Vec<String>, D::Error> {
+    let args = Vec::<String>::deserialize(de)?;
+    if let Some(flag) = crate::tasks::api::approval_flag(AgentCli::Copilot, &args) {
+        return Err(serde::de::Error::custom(format!(
+            "{flag:?} conflicts with permissions. Remove it from copilot-args."
         )));
     }
     Ok(args)
@@ -3216,7 +3233,7 @@ pub fn generate_config_toml() -> String {
 # agy-args = []
 # grok-args = []   # for `grok agent`, before `stdio`
 # opencode-args = []   # for OpenCode chats, tasks and workspaces
-# copilot-args = []   # for `copilot --acp --stdio`
+# copilot-args = []   # for Copilot chats, tasks and workspaces
 # prompt-suggestions = true   # show the agent's guess at your next prompt (Claude Code); off, it isn't asked
 # resume-after-limit = true   # a chat stopped by a usage limit continues a minute after it resets
 
@@ -4729,6 +4746,25 @@ palette:
             };
             assert_eq!(update.validate().is_ok(), agent.supports_chat(), "{name}");
         }
+    }
+
+    #[test]
+    fn copilot_accepts_specific_rules_but_rejects_permission_overrides() {
+        let file: FileConfig = toml::from_str(r#"
+            [chat]
+            copilot-args = ["--allow-tool=shell(git:*)", "--deny-tool", "write(.env)", "--allow-url=github.com"]
+        "#).unwrap();
+        assert_eq!(file.chat.copilot_args.len(), 4);
+        let error = toml::from_str::<FileConfig>(
+            r#"
+            [chat]
+            copilot-args = ["--allow-all"]
+        "#,
+        )
+        .err()
+        .expect("blanket Copilot permission accepted")
+        .to_string();
+        assert!(error.contains("conflicts with permissions. Remove it from copilot-args."));
     }
 
     #[test]

@@ -354,9 +354,22 @@ export function AgentFields({
       />
       <Selector
         label="Effort"
+        labelTooltip={
+          agent.cli === 'copilot' && !agent.model
+            ? 'Choose a model to see which reasoning efforts it supports.'
+            : undefined
+        }
         width={140}
-        isDisabled={isSame || (agent.cli === 'opencode' && !agent.effort)}
-        disabledMessage={isSame ? same?.message : 'OpenCode offers effort choices in a running chat only.'}
+        isDisabled={
+          isSame || (!agent.effort && (agent.cli === 'opencode' || (agent.cli === 'copilot' && !efforts.length)))
+        }
+        disabledMessage={
+          isSame
+            ? same?.message
+            : agent.cli === 'copilot'
+              ? 'Choose a Copilot model that lists reasoning efforts.'
+              : 'OpenCode offers effort choices in a running chat only.'
+        }
         options={[
           { value: DEFAULT_EFFORT, label: 'Default' },
           ...efforts.map((value) => ({ value, label: value })),
@@ -1008,6 +1021,15 @@ export function NewTaskForm({
                   isInForm
                 />
               )}
+              {(spec.interface ?? defaultInterface) === 'tui' &&
+                ['ask', 'auto'].includes(spec.permissions ?? defaultPermissions) &&
+                agents.includes('copilot') && (
+                  <Banner
+                    status="info"
+                    title="Copilot uses its interactive approval settings"
+                    description="Ask and Auto both keep Copilot's configured default and saved permissions in terminals. For assisted review, choose Chats and Auto."
+                  />
+                )}
               {(spec.permissions ?? defaultPermissions) === 'auto' && agents.includes('opencode') && (
                 <Banner
                   status="warning"
