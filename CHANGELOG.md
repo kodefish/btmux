@@ -10,6 +10,9 @@ actions, saved state, and API types can change in any release.
 
 ### Added
 
+- Track GitHub Copilot CLI in panes and install its hooks and skill with
+  `oodi skill setup --agent copilot`
+  ([#412](https://github.com/oodi-dev/oodi/pull/412)).
 - Run `oodi skill setup --agent opencode` to give OpenCode the oodi skill,
   pane context, and status notifications. Check any agent with
   `oodi skill status --agent NAME`

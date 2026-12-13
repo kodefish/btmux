@@ -35,6 +35,7 @@ mod handoff;
 #[path = "handoff_windows.rs"]
 mod handoff;
 mod health;
+mod jsonc;
 mod mcp;
 mod multipass;
 mod native_editor;
@@ -380,6 +381,11 @@ async fn main() {
 
     if let Some(config::SubCommand::GenerateGrokHooks) = args.command {
         print!("{}", AgentCli::Grok.hook_snippet());
+        return;
+    }
+
+    if let Some(config::SubCommand::GenerateCopilotHooks) = args.command {
+        print!("{}", AgentCli::Copilot.hook_snippet());
         return;
     }
 
