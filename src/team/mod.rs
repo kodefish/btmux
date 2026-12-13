@@ -10,7 +10,10 @@
 
 pub mod api;
 pub mod homes;
+mod run_as;
 pub mod users;
+
+pub use run_as::RunAs;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -441,6 +444,25 @@ impl Team {
         let member = store.member(member)?;
         Some((
             homes::home_of(&member.handle)?,
+            homes::Profile {
+                name: member.name.clone(),
+                email: member.email.clone(),
+            },
+        ))
+    }
+
+    /// The home new work for `member` runs in: an error for a member who is
+    /// gone, disabled, or has no valid handle, so it never runs as the server.
+    pub fn work_home(&self, member: Uuid) -> Result<(PathBuf, homes::Profile), String> {
+        let store = self.store.lock().unwrap();
+        let member = store.member(member).ok_or("that member no longer exists")?;
+        if member.disabled {
+            return Err(format!("{} is disabled", member.name));
+        }
+        let home = homes::home_of(&member.handle)
+            .ok_or_else(|| format!("{} has no valid home", member.name))?;
+        Ok((
+            home,
             homes::Profile {
                 name: member.name.clone(),
                 email: member.email.clone(),
@@ -1609,6 +1631,21 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("oodi-team-{}", Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn work_runs_only_as_a_member_who_can_still_sign_in() {
+        let dir = temp();
+        let team = team(&dir);
+        let (id, _) = team.add_test_member(Role::Member);
+        let (home, _) = team.work_home(id).unwrap();
+        assert!(home.ends_with("test"), "{}", home.display());
+        // Never the server in their place.
+        assert!(team.work_home(Uuid::new_v4()).is_err());
+        team.set_test_disabled(id, true);
+        assert!(team.work_home(id).unwrap_err().contains("disabled"));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
