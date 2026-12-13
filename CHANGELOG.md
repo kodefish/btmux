@@ -8,6 +8,8 @@ actions, saved state, and API types can change in any release.
 
 ## [Unreleased]
 
+## [0.0.250] - 2026-12-13
+
 ### Added
 
 - Team mode names each pane's owner in its title bar or corner, and the
