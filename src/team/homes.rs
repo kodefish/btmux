@@ -32,10 +32,16 @@ static HOMES: OnceLock<Homes> = OnceLock::new();
 /// a service may export, which forge CLIs (also as Git credential helpers)
 /// and askpass programs would use over the member's own logins, and Git
 /// identity overrides, which would name the account rather than them.
-const REMOVED: [&str; 31] = [
+const REMOVED: [&str; 37] = [
     "CLAUDE_CONFIG_DIR",
     "CODEX_HOME",
     "GROK_HOME",
+    "OPENCODE_CONFIG_DIR",
+    "OPENCODE_CONFIG",
+    "OPENCODE_CONFIG_CONTENT",
+    "OPENCODE_TUI_CONFIG",
+    "OPENCODE_AUTH_CONTENT",
+    "OPENCODE_TEST_HOME",
     // Antigravity plugin CLI shims and sidecars.
     "ANTIGRAVITY_GEMINI_DIR",
     "ANTIGRAVITY_CONFIG_REL_DIR",
@@ -755,6 +761,16 @@ mod tests {
             assert_eq!(get("RUSTUP_HOME"), Some(real.join(".rustup").into()));
         }
         assert_eq!(get("CLAUDE_CONFIG_DIR"), None);
+        for key in [
+            "OPENCODE_CONFIG_DIR",
+            "OPENCODE_CONFIG",
+            "OPENCODE_CONFIG_CONTENT",
+            "OPENCODE_TUI_CONFIG",
+            "OPENCODE_AUTH_CONTENT",
+            "OPENCODE_TEST_HOME",
+        ] {
+            assert_eq!(get(key), None, "{key}");
+        }
         assert_eq!(get("ANTIGRAVITY_GEMINI_DIR"), None);
         assert_eq!(get("ANTIGRAVITY_CONFIG_REL_DIR"), None);
         assert_eq!(get("JETSKI_APP_DATA_DIR"), None);

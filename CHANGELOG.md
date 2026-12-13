@@ -10,6 +10,10 @@ actions, saved state, and API types can change in any release.
 
 ### Added
 
+- Run `oodi skill setup --agent opencode` to give OpenCode the oodi skill,
+  pane context, and status notifications. Check any agent with
+  `oodi skill status --agent NAME`
+  ([#411](https://github.com/oodi-dev/oodi/pull/411)).
 - **Agents → Usage** now tracks Antigravity CLI requests, tokens, tool calls,
   and reported costs automatically for chats, tasks, and workspaces. Run
   `oodi agy` to track usage in a terminal pane
