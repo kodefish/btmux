@@ -1019,6 +1019,11 @@ pub struct Task {
     #[serde(default)]
     #[cfg_attr(test, ts(type = "number | null"))]
     pub epic_logged: Option<EpicId>,
+    /// The team member who created it, whom its work runs as (team mode);
+    /// `None` runs as the server.
+    #[serde(default)]
+    #[cfg_attr(test, ts(type = "string | null"))]
+    pub owner: Option<Uuid>,
 }
 
 impl Task {
@@ -2499,6 +2504,7 @@ fn checked(spec: TaskSpec, config: &crate::config::TasksConfig) -> Result<Task, 
         promoted: false,
         epic: None,
         epic_logged: None,
+        owner: None,
         ready_notified: Vec::new(),
         merged_notified: false,
     })
@@ -2661,16 +2667,17 @@ pub fn submit(
     dependencies: &[Dependency],
     draft: bool,
 ) -> Result<TaskId, String> {
-    submit_in(state, request, dependencies, draft, None)
+    submit_in(state, request, dependencies, draft, None, None)
 }
 
-/// `submit`, in `epic`, which must be open.
+/// `submit`, in `epic`, which must be open, owned by `owner`.
 pub fn submit_in(
     state: &crate::session::manager::SessionManager,
     request: TaskRequest,
     dependencies: &[Dependency],
     draft: bool,
     epic: Option<EpicId>,
+    owner: Option<Uuid>,
 ) -> Result<TaskId, String> {
     let profiles = &state.tasks.profiles;
     let config = state.tasks_config();
@@ -2688,6 +2695,7 @@ pub fn submit_in(
             id,
             dependencies,
             epic,
+            owner,
             ..task
         };
         if !draft {
@@ -2797,16 +2805,42 @@ pub async fn act_within(
     }
     // A disconnected client must not interrupt a task mutation halfway through.
     let state = state.clone();
-    tokio::spawn(async move { act_inner(&state, id, action, within).await })
-        .await
-        .map_err(|error| format!("Task action failed: {error}"))?
+    let actor = crate::team::actor();
+    tokio::spawn(async move {
+        // As the task's owner, as the runner works: its merges, pushes,
+        // and panes are theirs.
+        let owner = state.read().await.tasks.get(id).and_then(|t| t.owner);
+        let available = crate::team::RunAs::member(owner).await.is_ok();
+        let acts_as = acts_as(&action, owner, available, actor);
+        crate::team::acting(acts_as, act_inner(&state, id, action, within, actor)).await
+    })
+    .await
+    .map_err(|error| format!("Task action failed: {error}"))?
 }
 
+/// Whom an action on a task owned by `owner` runs as: the owner, but with
+/// the owner gone or disabled (not `available`), stopping and cleaning up
+/// run as `actor`, who asks, so a removed member's tasks can still be
+/// cleaned up. Anything else fails as the owner.
+fn acts_as(
+    action: &TaskAction,
+    owner: Option<Uuid>,
+    available: bool,
+    actor: Option<Uuid>,
+) -> Option<Uuid> {
+    match action {
+        TaskAction::Cancel { .. } | TaskAction::CleanUp { .. } if !available => actor,
+        _ => owner,
+    }
+}
+
+/// `actor` asked for it, and owns a task it creates.
 async fn act_inner(
     state: &AppState,
     id: TaskId,
     action: TaskAction,
     within: Option<Within>,
+    actor: Option<Uuid>,
 ) -> Result<Option<TaskId>, String> {
     let allows = |epics: &crate::epics::Epics, task: &Task, starts: bool| {
         within.map_or(Ok(()), |within| within.check(epics, task, starts))
@@ -3261,6 +3295,8 @@ async fn act_inner(
                     created_at: task.created_at,
                     dependencies: std::mem::take(&mut task.dependencies),
                     epic,
+                    // Whoever edits it, it stays its creator's.
+                    owner: task.owner,
                     ..draft
                 };
                 Ok(())
@@ -3311,6 +3347,8 @@ async fn act_inner(
                     id,
                     dependencies: task.dependencies.clone(),
                     epic,
+                    // Whoever starts it, it runs as its creator.
+                    owner: task.owner,
                     ..started
                 };
                 begin(&mut started, request, tasks)?;
@@ -3365,7 +3403,7 @@ async fn act_inner(
         }
         TaskAction::Duplicate => {
             let mgr = state.read().await;
-            return duplicate(&mgr, id).map(Some);
+            return duplicate(&mgr, id, actor).map(Some);
         }
         TaskAction::SetEpic { epic } => {
             let mgr = state.read().await;
@@ -3377,7 +3415,11 @@ async fn act_inner(
 
 /// Saves a draft like finished task `id`, as it ran, depending on what it
 /// did but for links that would cancel it.
-fn duplicate(mgr: &crate::session::manager::SessionManager, id: TaskId) -> Result<TaskId, String> {
+fn duplicate(
+    mgr: &crate::session::manager::SessionManager,
+    id: TaskId,
+    owner: Option<Uuid>,
+) -> Result<TaskId, String> {
     let profiles = &mgr.tasks.profiles;
     let config = mgr.tasks_config();
     mgr.tasks.insert(|new, tasks| {
@@ -3407,6 +3449,7 @@ fn duplicate(mgr: &crate::session::manager::SessionManager, id: TaskId) -> Resul
             epic: task
                 .epic
                 .filter(|epic| mgr.epics.check_joinable(*epic).is_ok()),
+            owner,
             ..draft
         })
     })
@@ -5228,6 +5271,9 @@ esac
         assert!(refused.unwrap_err().contains("#99"));
         let state: AppState = Arc::new(tokio::sync::RwLock::new(mgr));
         let set = |deps: Vec<Dependency>| TaskAction::SetDependencies { dependencies: deps };
+        // Bob's, whoever edits or starts it.
+        let (ada, bob) = (uuid::Uuid::new_v4(), Some(uuid::Uuid::new_v4()));
+        state.read().await.tasks.update(second, |t| t.owner = bob);
 
         // Cycles and self-dependencies are refused.
         let cycle = act(&state, first, set(vec![after(second, OnCancel::Cancel)]))
@@ -5273,29 +5319,24 @@ esac
         assert_eq!(draft.phase, Phase::Draft);
         assert_eq!(draft.request, Some(explicit()));
         assert_eq!(draft.blocked, None);
-        // Amending a draft keeps its dependencies.
-        act(
-            &state,
-            second,
-            TaskAction::UpdateDraft {
-                request: Box::new(explicit()),
-                epic: None,
-            },
-        )
+        // Amending a draft keeps its dependencies and owner.
+        let as_ada = |action| crate::team::acting(Some(ada), act(&state, second, action));
+        as_ada(TaskAction::UpdateDraft {
+            request: Box::new(explicit()),
+            epic: None,
+        })
         .await
         .unwrap();
         let draft = state.read().await.tasks.get(second).unwrap();
         assert_eq!(draft.dependencies, [after(first, OnCancel::Cancel)]);
-        act(
-            &state,
-            second,
-            TaskAction::Start {
-                request: None,
-                epic: None,
-            },
-        )
+        assert_eq!(draft.owner, bob);
+        as_ada(TaskAction::Start {
+            request: Some(Box::new(explicit())),
+            epic: None,
+        })
         .await
         .unwrap();
+        assert_eq!(state.read().await.tasks.get(second).unwrap().owner, bob);
 
         // Merged, it starts.
         state.read().await.tasks.update(first, |task| {
@@ -5308,6 +5349,22 @@ esac
         // Its dependencies are fixed from now on.
         assert!(act(&state, second, set(Vec::new())).await.is_err());
         assert!(act(&state, second, TaskAction::BackToDraft).await.is_err());
+    }
+
+    #[test]
+    fn a_gone_owners_task_is_cleaned_up_as_whoever_asks() {
+        let (owner, admin) = (Some(uuid::Uuid::new_v4()), Some(uuid::Uuid::new_v4()));
+        let cancel = TaskAction::Cancel {
+            keep_workspace: false,
+        };
+        let clean_up = TaskAction::CleanUp { keep_branch: false };
+        for action in [&cancel, &clean_up] {
+            assert_eq!(acts_as(action, owner, true, admin), owner);
+            assert_eq!(acts_as(action, owner, false, admin), admin);
+        }
+        // Anything else still runs as the owner, and fails.
+        assert_eq!(acts_as(&TaskAction::Retry, owner, false, admin), owner);
+        assert_eq!(acts_as(&TaskAction::Merge, owner, false, admin), owner);
     }
 
     #[tokio::test]

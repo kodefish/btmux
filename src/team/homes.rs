@@ -30,8 +30,9 @@ static HOMES: OnceLock<Homes> = OnceLock::new();
 /// Variables pointing at the account's own config, which a member's home
 /// replaces, its SSH agent, which holds the account's keys, and credentials
 /// a service may export, which forge CLIs (also as Git credential helpers)
-/// and askpass programs would use over the member's own logins.
-const REMOVED: [&str; 22] = [
+/// and askpass programs would use over the member's own logins, and Git
+/// identity overrides, which would name the account rather than them.
+const REMOVED: [&str; 26] = [
     "CLAUDE_CONFIG_DIR",
     "CODEX_HOME",
     "GROK_HOME",
@@ -54,6 +55,10 @@ const REMOVED: [&str; 22] = [
     "OAUTH_TOKEN",
     "GITEA_TOKEN",
     "GITEA_SERVER_TOKEN",
+    "GIT_AUTHOR_NAME",
+    "GIT_AUTHOR_EMAIL",
+    "GIT_COMMITTER_NAME",
+    "GIT_COMMITTER_EMAIL",
 ];
 
 /// OpenSSH's default identities, which it looks for in the account's home
@@ -209,12 +214,6 @@ pub fn env_for(home: &Path, real_home: Option<&Path>, base_path: Option<&OsStrin
     env.push(("GIT_SSH_VARIANT".into(), Some("ssh".into())));
     env.extend(REMOVED.iter().map(|name| ((*name).to_owned(), None)));
     env
-}
-
-/// A member's home and profile, for `prepare`; `None` outside team mode,
-/// for unknown members, and where members get no homes.
-pub fn member_home(member: Uuid) -> Option<(PathBuf, Profile)> {
-    super::get()?.home_profile(member)
 }
 
 /// The environment of a process run for the member with `home`: the home
@@ -455,7 +454,7 @@ fn failures(report: &SetupReport) -> Option<String> {
 
 /// Whether `path`, which needn't exist, stays inside `home` once links are
 /// resolved: its deepest existing ancestor (or itself) must resolve there.
-fn stays_inside(home: &Path, path: &Path) -> bool {
+pub(crate) fn stays_inside(home: &Path, path: &Path) -> bool {
     let Ok(home) = std::fs::canonicalize(home) else {
         return false;
     };

@@ -406,14 +406,16 @@ fn spawn_claimed(state: &AppState, id: WorkspaceId, busy: super::Busy) {
 }
 
 /// Who a workspace's work acts as, whoever asks for it and also after a
-/// restart: its creator, a member; nobody for tasks' and planners'.
+/// restart: its owner's owner (an epic's planner's, a task's), else its
+/// creator, a member.
 async fn created_by(state: &AppState, id: WorkspaceId) -> Option<Uuid> {
-    state
-        .read()
-        .await
-        .workspaces
-        .get(id)
-        .and_then(|ws| ws.created_by)
+    let mgr = state.read().await;
+    let ws = mgr.workspaces.get(id)?;
+    match ws.owner {
+        Some(Owner::Epic(epic)) => mgr.epics.get(epic).and_then(|e| e.owner),
+        Some(Owner::Task(task)) => mgr.tasks.get(task).and_then(|t| t.owner),
+        None => ws.created_by,
+    }
 }
 
 /// Sets a standalone workspace or an epic's planner's up, then starts its
@@ -671,10 +673,13 @@ starts a task outside the epic. Suggest it to the user instead."
             // Its own task, so it finishes when the caller goes.
             let state = state.clone();
             let task = *task;
-            tokio::spawn(async move { crate::tasks::promote(&state, id, task).await })
-                .await
-                .map_err(|e| ActError::conflict(format!("W{id}'s promotion failed: {e}")))?
-                .map_err(ActError::conflict)?;
+            let actor = crate::team::actor();
+            tokio::spawn(crate::team::acting(actor, async move {
+                crate::tasks::promote(&state, id, task).await
+            }))
+            .await
+            .map_err(|e| ActError::conflict(format!("W{id}'s promotion failed: {e}")))?
+            .map_err(ActError::conflict)?;
         }
         WorkspaceAction::Delete => {
             state
@@ -1815,6 +1820,42 @@ mod tests {
         let placed = state.read().await.tasks.placed(again).unwrap();
         assert!(!placed.steps[0].adopted);
         assert_eq!(placed.implementer_pane, None);
+    }
+
+    #[tokio::test]
+    async fn promotion_borrows_only_its_owners_agent() {
+        let (state, repo) = repo().await;
+        let spec = || crate::tasks::TaskSpec {
+            title: String::new(),
+            repo: String::new(),
+            stages: Vec::new(),
+            permissions: Some(crate::tasks::Permissions::Ask),
+            ..crate::tasks::tests::spec()
+        };
+        // Bob's agent in an unowned workspace, and an unowned agent in Bob's.
+        let bob = Some(Uuid::new_v4());
+        for (pane_owner, created_by) in [(bob, None), (None, bob)] {
+            let ws = standalone(&state, &repo, |_| {}).await;
+            state
+                .read()
+                .await
+                .workspaces
+                .update(ws.id, |w| w.created_by = created_by);
+            let pane = ws.shell_pane.unwrap();
+            let commands = chat_in(&state, pane, "bypassPermissions").await;
+            state.write().await.find_pane_mut(pane).unwrap().owner = pane_owner;
+            let request = WorkspaceAction::Promote {
+                task: Box::new(crate::tasks::TaskRequest::Explicit(spec())),
+            };
+            let promoted = act(&state, ws.id, request, Caller::default()).await;
+            let task = promoted.ok().unwrap().unwrap().workspace.owner;
+            let task = task.and_then(Owner::task).unwrap();
+            // Untouched: no mode switch, and a new agent of the task's own.
+            assert!(commands.lock().unwrap().is_empty());
+            let placed = state.read().await.tasks.placed(task).unwrap();
+            assert!(!placed.steps[0].adopted);
+            assert_eq!(placed.owner, created_by);
+        }
     }
 
     #[tokio::test]

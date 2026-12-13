@@ -139,6 +139,27 @@ pub async fn start(
     repo: Option<String>,
     starts: Option<bool>,
 ) -> Result<WorkspaceId, String> {
+    let owner = owner(state, id).await?;
+    crate::team::acting(owner, start_as_owner(state, id, repo, starts)).await
+}
+
+/// The member epic `id`'s work runs as (`team::acting`): its owner. An
+/// error when the owner is gone or disabled, so nothing runs for them as
+/// the server.
+pub(crate) async fn owner(state: &AppState, id: EpicId) -> Result<Option<Uuid>, String> {
+    let owner = state.read().await.epics.get(id).and_then(|e| e.owner);
+    crate::team::RunAs::member(owner)
+        .await
+        .map_err(|error| format!("E{id}'s owner can't run it: {error}"))?;
+    Ok(owner)
+}
+
+async fn start_as_owner(
+    state: &AppState,
+    id: EpicId,
+    repo: Option<String>,
+    starts: Option<bool>,
+) -> Result<WorkspaceId, String> {
     let repo = repo
         .filter(|r| !r.trim().is_empty())
         .map(|r| crate::tasks::check_repo(&r))
@@ -270,9 +291,12 @@ async fn target_pane(state: &AppState, ws: &Workspace) -> Result<Uuid, String> {
     let worktree = ws.worktree.clone().map(PathBuf::from);
     let beside = {
         let mgr = state.read().await;
+        // Its work acts as the epic's owner: another's shell runs as them.
+        let owner = crate::team::actor();
         let idle_shell = |pane: Uuid| {
             mgr.find_pane(pane).is_some_and(|p| {
-                p.chat.is_none()
+                p.owner == owner
+                    && p.chat.is_none()
                     && p.pty.foreground_program().is_none()
                     && !p.pty.input_tx.draft()
                     && mgr.agent_status(pane).is_none()
@@ -322,12 +346,18 @@ async fn target_pane(state: &AppState, ws: &Workspace) -> Result<Uuid, String> {
 /// The agent already in standalone workspace `ws` that can be a planner:
 /// one oodi knows how to prompt, reporting in the pane it started in or
 /// the shell's.
-fn found_agent(mgr: &SessionManager, ws: &Workspace) -> Option<WorkspaceAgent> {
+pub(super) fn found_agent(
+    mgr: &SessionManager,
+    ws: &Workspace,
+    owner: Option<Uuid>,
+) -> Option<WorkspaceAgent> {
     let started = ws.agent.as_ref().and_then(|a| a.pane_id);
     let mut panes: Vec<Uuid> = started.into_iter().chain(ws.shell_pane).collect();
     panes.dedup();
     panes.into_iter().find_map(|pane| {
-        let found = mgr.find_pane(pane)?;
+        // Only the epic's owner's: a running agent keeps whoever's
+        // credentials it started with.
+        let found = mgr.find_pane(pane).filter(|p| p.owner == owner)?;
         mgr.agent_status(pane)?;
         // Unnamed, the program in the foreground may name it.
         let cli = reporting(mgr, pane).or_else(|| {
@@ -389,6 +419,11 @@ pub fn adoptable(mgr: &SessionManager, id: WorkspaceId) -> Result<String, String
 /// prompt, becomes the planner, keeping its conversation, and gets its job
 /// once idle; else a new planner agent starts there, beside whatever runs.
 pub async fn adopt(state: &AppState, id: EpicId, ws_id: WorkspaceId) -> Result<(), String> {
+    let owner = owner(state, id).await?;
+    crate::team::acting(owner, adopt_as_owner(state, id, ws_id)).await
+}
+
+async fn adopt_as_owner(state: &AppState, id: EpicId, ws_id: WorkspaceId) -> Result<(), String> {
     let workspaces = state.read().await.workspaces.clone();
     let busy = workspaces
         .claim(ws_id)
@@ -406,7 +441,8 @@ pub async fn adopt(state: &AppState, id: EpicId, ws_id: WorkspaceId) -> Result<(
             .workspaces
             .get(ws_id)
             .ok_or_else(|| format!("No workspace W{ws_id}"))?;
-        let found = found_agent(&mgr, &ws);
+        // `adopt` acts as the epic's owner.
+        let found = found_agent(&mgr, &ws, crate::team::actor());
         let agent = found.clone();
         mgr.workspaces
             .update(ws_id, |w| {
@@ -675,7 +711,11 @@ pub async fn tend(state: &AppState, tending: &mut Tending) {
         .typed
         .retain(|id, _| due.iter().any(|(due, _)| due == id));
     for (id, planner) in due {
-        if let Err(error) = tend_one(state, tending, id, &planner).await {
+        let tended = match owner(state, id).await {
+            Ok(owner) => crate::team::acting(owner, tend_one(state, tending, id, &planner)).await,
+            Err(error) => Err(error),
+        };
+        if let Err(error) = tended {
             tracing::debug!("epic E{id}: can't prompt its planner yet: {error}");
         }
     }

@@ -551,7 +551,7 @@ pub fn launch_args(
 }
 
 async fn agent(State(state): State<AppState>, Path(pane_id): Path<Uuid>) -> Response {
-    let (task, index, config) = {
+    let (task, index, mut config, owner) = {
         let mgr = state.read().await;
         let Some((task, index)) = mgr
             .tasks
@@ -564,21 +564,47 @@ async fn agent(State(state): State<AppState>, Path(pane_id): Path<Uuid>) -> Resp
             )
                 .into_response();
         };
-        (task, index, mgr.tasks_config().clone())
+        let owner = mgr.find_pane(pane_id).and_then(|pane| pane.owner);
+        (task, index, mgr.tasks_config().clone(), owner)
     };
     let step = &task.steps[index];
-    let agy_settings = match (task.worktree(), dirs::home_dir()) {
-        (Some(worktree), Some(home))
-            if step.agent.cli == AgentCli::Agy && config.trust_worktrees =>
-        {
-            let worktree = std::path::PathBuf::from(worktree);
-            tokio::task::spawn_blocking(move || super::trust::agy_settings(&home, &worktree))
-                .await
-                .ok()
-                .flatten()
-        }
-        _ => None,
+    // The pane's owner's home in team mode, else the server's.
+    let member = match crate::team::RunAs::member(owner).await {
+        Ok(run_as) => run_as.home().map(std::path::Path::to_path_buf),
+        // Gone or disabled: nothing runs for them as the server.
+        Err(error) => return (StatusCode::CONFLICT, error).into_response(),
     };
+    let cli = step.agent.cli;
+    let (agy_settings, trust_args) = match (task.worktree(), dirs::home_dir()) {
+        (Some(worktree), Some(account)) if config.trust_worktrees => {
+            let worktree = std::path::PathBuf::from(worktree);
+            tokio::task::spawn_blocking(move || {
+                let home = member.as_deref().unwrap_or(&account);
+                let agy = (cli == AgentCli::Agy).then(|| {
+                    // A member's agy also trusts repositories the account's does.
+                    let account = member.is_some().then_some(account.as_path());
+                    super::trust::agy_settings_in(home, account, &worktree)
+                });
+                let args = match &member {
+                    Some(_) => super::trust::for_member(cli, home, &account, &worktree)
+                        .unwrap_or_else(|error| {
+                            tracing::warn!(
+                                "can't trust {} for a task: {error}",
+                                worktree.display()
+                            );
+                            Vec::new()
+                        }),
+                    None => Vec::new(),
+                };
+                (agy.flatten(), args)
+            })
+            .await
+            .unwrap_or_default()
+        }
+        _ => (None, Vec::new()),
+    };
+    // Codex's trust holds for the session.
+    config.codex_args.extend(trust_args);
     let epic = match crate::epics::context::start(&state, &task, step).await {
         Ok(epic) => epic,
         Err(error) => return (StatusCode::CONFLICT, error).into_response(),
