@@ -65,10 +65,12 @@ tools are one menu, and the file browser
 and process viewer are fullscreen, showing a list or, after a tap, the
 preview or details. Footer key hints everywhere type their key when tapped
 (`usePressHint`); on touch screens, filters type into an input and a tap on a
-session switcher window switches to it. The file browser's hints
-(`data-file-hints`) wrap, but on touch, below 768px wide, or at most 500px
-tall (`SHORT_QUERY`), they scroll in one row so the list keeps its height;
-confirmations and rename still wrap (`file-hints-browser-test.ts`).
+session switcher window switches to it. The file browser's
+(`data-file-hints`) and process viewer's (`data-process-hints`) hints wrap,
+but on touch, below 768px wide, or at most 500px tall (`SHORT_QUERY`), they
+scroll in one row so the list keeps its height; confirmations and rename
+still wrap, breaking long names anywhere (`file-hints-browser-test.ts`,
+`astryx-browser-test.ts`).
 `mobile-browser-test.ts` covers these in WebKit with iPhone emulation.
 
 ## Chat headers
@@ -101,6 +103,17 @@ Sessions start folded. On the usage side, the list shows only the processes and
 ports of the focused row's panes; going back keeps that scope, so the list doesn't
 change under a click, until Esc clears it or the row goes away (a closed port's
 row hands focus and scope to its pane).
+
+While confirming a signal, reserve space for a header and one row above the
+question. The name wraps. If even the wrapped question is too tall (a missing
+name falls back to the command), Up and Down scroll it with both keys in view.
+
+The process and port lists keep the selected row below the sticky header
+(`useSelectedRowInView`). A change of selection or row index reveals it.
+Resizing the list, wrapping a question or receiving a sample keeps a visible
+row in view without undoing manual scrolling. Pressing `G` again or asking
+to signal the process brings the row back. The ratio of rendered to layout
+height accounts for the dialog's opening animation.
 
 ## Frontend lifetime and routing
 

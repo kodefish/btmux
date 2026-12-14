@@ -73,6 +73,10 @@ actions, saved state, and API types can change in any release.
 - Status icons, line counts, and change bars stay legible on the selected
   Git row in light and dark themes
   ([#445](https://github.com/oodi-dev/oodi/pull/445)).
+- In short or narrow windows, the process viewer shows its keyboard hints in
+  one scrollable row. The selected process or port stays visible when the
+  window shrinks or a confirmation wraps a long process name
+  ([#449](https://github.com/oodi-dev/oodi/pull/449)).
 
 ## [0.0.251] - 2026-12-13
 
