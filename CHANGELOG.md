@@ -44,6 +44,9 @@ actions, saved state, and API types can change in any release.
 - The command palette fits short windows and the space above a touch
   keyboard: its search field and footer stay visible and the results scroll
   ([#432](https://github.com/oodi-dev/oodi/pull/432)).
+- In short or narrow windows, Files and Git show their keyboard hints in one
+  scrollable row, so lists and a long selected path stay visible
+  ([#439](https://github.com/oodi-dev/oodi/pull/439)).
 
 ## [0.0.251] - 2026-12-13
 
