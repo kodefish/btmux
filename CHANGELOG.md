@@ -100,6 +100,10 @@ actions, saved state, and API types can change in any release.
   one scrollable row. The selected process or port stays visible when the
   window shrinks or a confirmation wraps a long process name
   ([#449](https://github.com/oodi-dev/oodi/pull/449)).
+- Files, Git status, and Git history keep the selected row in view when the
+  window resizes, including after a fullscreen preview, without undoing
+  manual scrolling. Pressing `G` again brings it back
+  ([#455](https://github.com/oodi-dev/oodi/pull/455)).
 
 ## [0.0.251] - 2026-12-13
 
