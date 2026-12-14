@@ -29,6 +29,9 @@ actions, saved state, and API types can change in any release.
 - Recent windows keeps the selected tile when another client closes a window,
   so Enter opens the highlighted window
   ([#428](https://github.com/oodi-dev/oodi/pull/428)).
+- On narrow screens, Recent windows keeps the selected label and preview
+  in view when another client closes a window and the tile moves up a row
+  ([#436](https://github.com/oodi-dev/oodi/pull/436)).
 - Reopening Sessions selects the attached session, clears the last filter,
   and takes arrow keys, Enter, and `/` right away
   ([#437](https://github.com/oodi-dev/oodi/pull/437)).
