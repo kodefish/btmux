@@ -35,6 +35,9 @@ actions, saved state, and API types can change in any release.
 - Reopening Sessions selects the attached session, clears the last filter,
   and takes arrow keys, Enter, and `/` right away
   ([#437](https://github.com/oodi-dev/oodi/pull/437)).
+- The command palette fits short windows and the space above a touch
+  keyboard: its search field and footer stay visible and the results scroll
+  ([#432](https://github.com/oodi-dev/oodi/pull/432)).
 
 ## [0.0.251] - 2026-12-13
 
