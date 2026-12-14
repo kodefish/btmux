@@ -22,6 +22,10 @@ actions, saved state, and API types can change in any release.
 
 ### Fixed
 
+- Codex chats, epic planners included, alert you about permission requests
+  only when one waits for your answer, not for commands Codex reviews and
+  approves itself. Alerts no longer quote the command
+  ([#435](https://github.com/oodi-dev/oodi/pull/435)).
 - Narrow Live panes tiles keep the pane name readable and move their actions
   into a menu, and a single agent is counted as “1 agent”
   ([#440](https://github.com/oodi-dev/oodi/pull/440)).
