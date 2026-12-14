@@ -56,6 +56,9 @@ actions, saved state, and API types can change in any release.
 - In short or narrow windows, Files and Git show their keyboard hints in one
   scrollable row, so lists and a long selected path stay visible
   ([#439](https://github.com/oodi-dev/oodi/pull/439)).
+- Status icons, line counts, and change bars stay legible on the selected
+  Git row in light and dark themes
+  ([#445](https://github.com/oodi-dev/oodi/pull/445)).
 
 ## [0.0.251] - 2026-12-13
 
