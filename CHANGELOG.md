@@ -48,6 +48,9 @@ actions, saved state, and API types can change in any release.
 - In short windows, Live panes uses spare row space to keep the pane name,
   state and actions menu visible above tall, narrow terminals
   ([#453](https://github.com/oodi-dev/oodi/pull/453)).
+- Live panes keeps the selected agent visible when you show a mirror or
+  shrink the list. Press its number or an arrow to bring it back after scrolling
+  ([#456](https://github.com/oodi-dev/oodi/pull/456)).
 - `oodi task list` and `show`, `oodi epic list` and `show`, and
   `oodi task profile list` and `show` exit 141 quietly when the reader
   closes early, as with `| head`, instead of panicking
