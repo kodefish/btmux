@@ -26,6 +26,9 @@ actions, saved state, and API types can change in any release.
 
 ### Fixed
 
+- The file browser says “No matches” for an unmatched filter and clears the
+  preview while no filter or search result is focused. Closing a filter keeps
+  the focused file ([#430](https://github.com/oodi-dev/oodi/pull/430)).
 - Codex chats, epic planners included, alert you about permission requests
   only when one waits for your answer, not for commands Codex reviews and
   approves itself. Alerts no longer quote the command
