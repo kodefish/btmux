@@ -76,6 +76,9 @@ actions, saved state, and API types can change in any release.
 - Status icons, line counts, and change bars stay legible on the selected
   Git row in light and dark themes
   ([#445](https://github.com/oodi-dev/oodi/pull/445)).
+- Git history keeps the selected commit's HEAD badge, branch and tag labels,
+  hash, author, and date legible in both default themes
+  ([#451](https://github.com/oodi-dev/oodi/pull/451)).
 - In short or narrow windows, the process viewer shows its keyboard hints in
   one scrollable row. The selected process or port stays visible when the
   window shrinks or a confirmation wraps a long process name
