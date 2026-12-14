@@ -170,8 +170,24 @@ in it. The Agents view has its own footer of the page's key hints
 a drawer (`navDrawer`, landscape phones too); pressing one focuses the view
 first, so its handler gets the key.
 
-Live panes tiles below 400 px wide put their actions in a menu. Track
-focus inside the tile area and clear it on blur. If repacking removes
+Live panes tiles share one mirror scale (`pack` in `AgentsView.tsx`).
+Packing reserves at least `MIN_TILE_W` (96 px) per card for the number,
+state and menu. A larger minimum forces narrow areas into extra rows.
+After packing, `widen` reserves the widest cards first and divides the
+remaining width evenly among narrower cards up to `READABLE_TILE_W`
+(240 px). This keeps the packed rows, scale and 84 px chrome (`CHROME_H`).
+Center the mirror in its card and cap its width at the scaled terminal
+width plus both 8 px insets. This lets a tall terminal use the available
+height even when its scaled width is smaller than the insets.
+
+Live panes tiles below 400 px wide put their actions in a menu. Below
+208 px omit the age so the state badge fits. Below 144 px give the first
+row to the number and pane name (session name for an unnamed agent).
+Show the state as plain text beside the 28 px menu. Check the badge's
+inner label for clipping as well as the wrapper. Wait for a fitted split
+before leaving Panes and a visible mirror before measuring the tile.
+
+Track focus inside the tile area and clear it on blur. If repacking removes
 the focused control and leaves focus on `<body>`, focus the visible Live
 panes view so Space and i still work on the selected agent. Leave surviving
 controls, portaled menus, dialogs and chats alone.
