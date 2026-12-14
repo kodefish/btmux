@@ -8,6 +8,8 @@ actions, saved state, and API types can change in any release.
 
 ## [Unreleased]
 
+## [0.0.252] - 2026-12-14
+
 ### Added
 
 - Epic planners with start permission can ask the implementer to resolve
