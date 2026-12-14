@@ -1,0 +1,19 @@
+{"seq":1,"at":1797300000000,"type":"user_message","text":"Create a file named hello.txt containing 'hi' using the Write tool, then run `cat hello.txt` with Bash. Be brief.","images":0,"queued":false,"now":false,"automated":false}
+{"seq":2,"at":1797300000137,"type":"turn_started"}
+{"seq":3,"at":1797300000274,"type":"session_info","info":{"session_id":"00000000-0000-4000-8000-000000000002","model":"claude-haiku-5-5","models":null,"mode":"default","modes":[{"id":"default","name":"Ask"},{"id":"acceptEdits","name":"Accept edits"},{"id":"auto","name":"Auto"},{"id":"plan","name":"Plan"}],"effort":null,"efforts":null,"commands":[{"name":"oodi","description":null},{"name":"oodi-orchestrate","description":null},{"name":"deep-research","description":null}]}}
+{"seq":4,"at":1797300000411,"type":"context","used":25627,"size":null}
+{"seq":5,"at":1797300000548,"type":"tool_call","id":"toolu_5","kind":"edit","title":"/work/hello.txt","input":{"content":"hi","file_path":"/work/hello.txt"},"locations":[{"path":"/work/hello.txt","line":null}],"edits":[{"path":"/work/hello.txt","old_text":null,"new_text":"hi","diff":null}]}
+{"seq":6,"at":1797300000685,"type":"permission","request_id":"00000000-0000-4000-8000-000000000007","title":"Write: /work/hello.txt","detail":null,"tool_call_id":"toolu_5","options":[{"id":"allow","label":"Allow once","kind":"allow_once"},{"id":"allow_always","label":"Always allow","kind":"allow_always"},{"id":"deny","label":"Deny","kind":"reject_once"}]}
+{"seq":7,"at":1797300000822,"type":"tool_update","id":"toolu_5","status":"completed","title":null,"output":"File created successfully at: /work/hello.txt (file state is current in your context — no need to Read it back)","edits":[]}
+{"seq":8,"at":1797300000959,"type":"tool_call","id":"toolu_6","kind":"execute","title":"cat hello.txt","input":{"command":"cat hello.txt","description":"Print contents of hello.txt"},"locations":[],"edits":[]}
+{"seq":9,"at":1797300001096,"type":"tool_update","id":"toolu_6","status":"completed","title":null,"output":"hi","edits":[]}
+{"seq":10,"at":1797300001233,"type":"context","used":28217,"size":null}
+{"seq":11,"at":1797300001370,"type":"assistant_delta","id":"msg_8:t0","text":"Created"}
+{"seq":12,"at":1797300001507,"type":"assistant_delta","id":"msg_8:t0","text":" `hello.txt` contain"}
+{"seq":13,"at":1797300001644,"type":"assistant_delta","id":"msg_8:t0","text":"ing `hi`, and `"}
+{"seq":14,"at":1797300001781,"type":"assistant_delta","id":"msg_8:t0","text":"cat hello.txt`"}
+{"seq":15,"at":1797300001918,"type":"assistant_delta","id":"msg_8:t0","text":" printed `hi`."}
+{"seq":16,"at":1797300002055,"type":"assistant_message","id":"msg_8:t0","text":"Created `hello.txt` containing `hi`, and `cat hello.txt` printed `hi`."}
+{"seq":17,"at":1797300002192,"type":"context","used":28217,"size":1000000}
+{"seq":18,"at":1797300002329,"type":"request_done","request_id":"00000000-0000-4000-8000-000000000007","outcome":"cancelled"}
+{"seq":19,"at":1797300002466,"type":"turn_ended","reason":"done","usage":{"input_tokens":4,"output_tokens":483,"cached_tokens":39125,"cost_usd":0.00357615},"message":null}
