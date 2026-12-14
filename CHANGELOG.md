@@ -8,6 +8,12 @@ actions, saved state, and API types can change in any release.
 
 ## [Unreleased]
 
+### Added
+
+- Check subscription usage and reset times before assigning work with
+  `oodi agent-limits` or the `agent_limits` MCP tool
+  ([#433](https://github.com/oodi-dev/oodi/pull/433)).
+
 ### Fixed
 
 - On narrow screens, the **New workspace** and **New epic** footers wrap
