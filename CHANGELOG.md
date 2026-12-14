@@ -10,6 +10,9 @@ actions, saved state, and API types can change in any release.
 
 ### Added
 
+- Epic planners allowed to start tasks can now add reviews after launch
+  with `oodi task add-review` in their own open epic
+  ([#434](https://github.com/oodi-dev/oodi/pull/434)).
 - Check subscription usage and reset times before assigning work with
   `oodi agent-limits` or the `agent_limits` MCP tool
   ([#433](https://github.com/oodi-dev/oodi/pull/433)).
