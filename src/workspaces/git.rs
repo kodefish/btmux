@@ -57,14 +57,29 @@ pub async fn git_raw<S: AsRef<OsStr>>(dir: &Path, args: &[S]) -> Result<Vec<u8>,
     raw_output(command, "git", GIT_TIMEOUT).await
 }
 
-/// The main worktree of the repository containing `dir`.
-pub async fn main_worktree(dir: &Path) -> Result<PathBuf, String> {
+/// Unlike worktree list, this reads only the current checkout's metadata.
+pub async fn common_dir(dir: &Path) -> Result<PathBuf, String> {
     if !dir.is_dir() {
         return Err(format!("{} isn't a directory", dir.display()));
     }
-    let list = git(dir, &["worktree", "list", "--porcelain"])
-        .await
-        .map_err(|_| format!("{} isn't in a Git repository", dir.display()))?;
+    let common = git(
+        dir,
+        &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    )
+    .await
+    .map_err(|e| {
+        if e.contains("not a git repository") {
+            format!("{} isn't in a Git repository", dir.display())
+        } else {
+            e
+        }
+    })?;
+    Ok(crate::pane_git::real_path(Path::new(&common)))
+}
+
+/// The main worktree of the repository containing `dir`.
+pub async fn main_worktree(dir: &Path) -> Result<PathBuf, String> {
+    let list = git(dir, &["worktree", "list", "--porcelain"]).await?;
     list.lines()
         .find_map(|line| line.strip_prefix("worktree "))
         .map(PathBuf::from)
@@ -503,6 +518,8 @@ mod tests {
     async fn branches_from_the_base() {
         let dir = std::env::temp_dir().join(format!("oodi-task-git-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
+        let error = common_dir(&dir).await.unwrap_err();
+        assert!(error.ends_with("isn't in a Git repository"), "{error}");
         for args in [
             &["init", "-q", "-b", "main"][..],
             &[
