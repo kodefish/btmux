@@ -22,6 +22,9 @@ actions, saved state, and API types can change in any release.
 
 ### Fixed
 
+- Narrow Live panes tiles keep the pane name readable and move their actions
+  into a menu, and a single agent is counted as “1 agent”
+  ([#440](https://github.com/oodi-dev/oodi/pull/440)).
 - `oodi task list` and `show`, `oodi epic list` and `show`, and
   `oodi task profile list` and `show` exit 141 quietly when the reader
   closes early, as with `| head`, instead of panicking.
