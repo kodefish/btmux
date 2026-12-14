@@ -56,6 +56,9 @@ actions, saved state, and API types can change in any release.
 - Switching Agents pages with a prefix key while a filter has focus keeps the
   keyboard on the view, so the new page's keys, such as n, work right away
   ([#438](https://github.com/oodi-dev/oodi/pull/438)).
+- On narrow screens in Epics and Workspaces, Down moves to the next match,
+  Enter focuses the detail, and Escape returns to the filtered list
+  ([#443](https://github.com/oodi-dev/oodi/pull/443)).
 - On narrow screens, the **New workspace** and **New epic** footers wrap
   their submit shortcut onto its own line instead of clipping it or
   running into Cancel
