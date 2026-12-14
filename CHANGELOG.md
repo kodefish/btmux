@@ -29,6 +29,9 @@ actions, saved state, and API types can change in any release.
 - The file browser says “No matches” for an unmatched filter and clears the
   preview while no filter or search result is focused. Closing a filter keeps
   the focused file ([#430](https://github.com/oodi-dev/oodi/pull/430)).
+- In Files, Enter and Ctrl+Enter keep an unmatched filter open so you can
+  edit the query or press Escape to restore the previous selection
+  ([#454](https://github.com/oodi-dev/oodi/pull/454)).
 - After you answer a permission request or question with the keyboard,
   you can keep typing in **Message** without clicking it again
   ([#452](https://github.com/oodi-dev/oodi/pull/452)).

@@ -222,7 +222,12 @@ these filters. `AgentsView` restores focus after route changes only if
 the browser lost it.
 
 The file browser has a separate `fileStore` for directory/search/Git selection
-state. It can mutate files, so changes to its WebSocket protocol or path
+state. In Files, the preview, Enter and Ctrl+Enter use the focused row from
+`listedEntries`. Without a match, both keys leave the filter open and the
+preview neutral. Escape restores the entry focused when filtering started.
+With a match, Escape keeps it selected in the full list.
+
+The file browser can mutate files, so changes to its WebSocket protocol or path
 handling must be reviewed with `ws/files.rs`, `fs_ops.rs`, and
 `frontend/src/protocol/file-messages.ts` together.
 
