@@ -38,6 +38,9 @@ actions, saved state, and API types can change in any release.
 - On narrow screens, Recent windows keeps the selected label and preview
   in view when another client closes a window and the tile moves up a row
   ([#436](https://github.com/oodi-dev/oodi/pull/436)).
+- On narrow screens with a mouse, the pane map sits beside a chat's
+  composer rather than covering its text, Send, and dictation buttons
+  ([#431](https://github.com/oodi-dev/oodi/pull/431)).
 - Reopening Sessions selects the attached session, clears the last filter,
   and takes arrow keys, Enter, and `/` right away
   ([#437](https://github.com/oodi-dev/oodi/pull/437)).
