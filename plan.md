@@ -72,11 +72,17 @@ Re-planned after every milestone; only the next round is cut into steps.
 | Warm-up A | Parse one recorded chat and print it | Rust TUI 1, 2 | next |
 | Warm-up B | Fold events into transcript state, render it; modules, traits, iterators, borrowing | about 2 | not cut yet |
 | Milestone 1 | Read-only attach: `/ws/chat` snapshot and live events to stdout | about 3 | not cut yet |
+| TUI warm-up (proposed) | ratatui alone, no network or async: scrolling list of warm-up B's transcript lines, a key to quit | 1 | confirm at the re-plan after milestone 1 |
 | Milestone 2 | Talk back: ratatui, input box, prompt, interrupt, reconnect | | |
 | Milestone 3 | Permission and question cards | | |
 | Milestone 4 | Proper rendering: Markdown, diffs, plan, header | | |
 | Milestone 5 | Chat list and spawn | | |
 | Milestone 6 | Polish | | |
+
+Why the TUI warm-up and not a Python TUI first (asked 2026-12-15): Textual
+is retained-mode and ratatui immediate-mode, so little carries over, and it
+would delay the Rust. One isolated ratatui session covers raw mode, the
+event loop and layout.
 
 Known for milestone 1, to settle when it is planned: it needs a live oodi
 server with a chat to attach to (the installed btmux app, or a build of this
